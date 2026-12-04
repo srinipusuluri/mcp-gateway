@@ -194,3 +194,9 @@ Cloudflare account (+ Worker Loader access), Cloudflare API token for CI, all se
 ## License
 
 Not specified. Add one before publishing.
+
+---
+
+## 📬 Connect with me
+
+Suggestions, questions or job opportunities? Reach me on LinkedIn: **[Srinivasa Pusuluri](https://www.linkedin.com/in/pusulurisrinivasa/)**
