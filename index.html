@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP Gateway: Salesforce Code Mode for Claude</title>
+<meta name="description" content="Claude writes one TypeScript program instead of making dozens of tool calls. The program runs in an isolated sandbox with no network and no secrets, and every Salesforce call passes through one govern">
+<meta property="og:title" content="MCP Gateway: Salesforce Code Mode for Claude">
+<meta property="og:description" content="Claude writes one TypeScript program instead of making dozens of tool calls. The program runs in an isolated sandbox with no network and no secrets, and every Salesforce call passes through one govern">
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#14172b;--mut:#5b6178;--line:#e3e6f0;--acc:#4f46e5;--acc2:#06b6d4;--code:#f0f2fa}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1020;--card:#161a30;--ink:#eef0ff;--mut:#9aa1c4;--line:#262c4d;--acc:#818cf8;--acc2:#22d3ee;--code:#1e2442}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.65 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+.top{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;padding:18px 20px}
+.top .in{max-width:980px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.top a{color:#fff;text-decoration:none;font-weight:600}
+.btn{background:rgba(255,255,255,.2);padding:8px 14px;border-radius:10px}
+main{max-width:980px;margin:24px auto 60px;padding:0 16px}
+article{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px clamp(18px,4vw,44px);overflow-wrap:anywhere}
+.note{font-size:14px;color:var(--mut);margin:0 0 18px;padding:10px 14px;border:1px dashed var(--line);border-radius:10px}
+h1,h2,h3{line-height:1.25}h1{font-size:clamp(26px,4vw,38px);margin-top:0}h2{margin-top:2em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+a{color:var(--acc)}img{max-width:100%;height:auto;border-radius:8px}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}th,td{border:1px solid var(--line);padding:7px 12px;text-align:left;vertical-align:top}th{background:var(--code)}
+code{background:var(--code);padding:.12em .4em;border-radius:6px;font-size:.92em}
+pre{background:var(--code);padding:14px 16px;border-radius:12px;overflow-x:auto;line-height:1.45}pre code{background:none;padding:0}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);color:var(--mut)}
+footer{text-align:center;color:var(--mut);font-size:14px;padding:0 20px 40px}footer a{color:var(--acc)}
+</style>
+</head>
+<body>
+<div class="top"><div class="in"><a href="https://srinipusuluri.github.io/srini-ai-repo/">← All Srini's AI repositories</a><a class="btn" href="https://github.com/srinipusuluri/mcp-gateway" target="_blank" rel="noopener">View on GitHub ↗</a></div></div>
+<main>
+<article>
+<p class="note">This page is the project overview, generated from the repository README. Source code and full details are in the <a href="https://github.com/srinipusuluri/mcp-gateway" target="_blank" rel="noopener">GitHub repo</a>.</p>
+<h1 id="mcp-gateway-salesforce-code-mode-for-claude">MCP Gateway: Salesforce Code Mode for Claude</h1>
+<p><strong>Claude writes one TypeScript program instead of making dozens of tool calls.</strong> The program runs in an isolated sandbox with no network and no secrets, and every Salesforce call passes through one governed checkpoint before it reaches your org as the signed-in user.</p>
+<pre><code>Claude ─▶ Code Mode MCP gateway ─▶ TypeScript sandbox ─▶ governed tool registry ─▶ Salesforce (user-scoped OAuth)
+          discover_capabilities       (no network,          RBAC · Zod · approvals     CRUD · FLS · sharing
+          execute_code                 no secrets)          redaction · audit
+</code></pre>
+<p>Inspired by Cloudflare's <a href="https://blog.cloudflare.com/code-mode/">Code Mode</a> and built on <code>@cloudflare/codemode</code> 0.5.6, the MCP TypeScript SDK 1.32.2, Zod 4, Cloudflare Workers + Dynamic Worker Loader.</p>
+<p><strong>Author:</strong> Srinivasa Pusuluri · <a href="https://www.linkedin.com/in/pusulurisrinivasa/">LinkedIn</a></p>
+<h2 id="results-at-a-glance">Results at a glance</h2>
+<p>450 benchmark runs (5 workflows × 3 approaches × 30 runs) plus live runs on a Salesforce Developer Edition org.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Code Mode vs traditional tool calls</th>
+<th>Basis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Model round trips</td>
+<td><strong>−33% to −50%</strong></td>
+<td>measured</td>
+</tr>
+<tr>
+<td>Tool invocations</td>
+<td><strong>−67% to −94%</strong> (18 → 1 on fan-out)</td>
+<td>measured</td>
+</tr>
+<tr>
+<td>Salesforce API calls</td>
+<td>no change (same work done)</td>
+<td>measured</td>
+</tr>
+<tr>
+<td>Success</td>
+<td>100% in both modes</td>
+<td>measured</td>
+</tr>
+<tr>
+<td>Input tokens, types preloaded</td>
+<td>−7.5% to −35%</td>
+<td>estimated</td>
+</tr>
+<tr>
+<td>Input tokens, discovery every time</td>
+<td>+11% to +57%</td>
+<td>estimated</td>
+</tr>
+<tr>
+<td>End-to-end time</td>
+<td>slower on 4 of 5 small tasks; 18% faster on fan-out</td>
+<td>estimated</td>
+</tr>
+</tbody>
+</table>
+<p>Fewer turns and tool calls are proven. Token and time savings depend on fan-out and on how the API types reach Claude. Full write-up: <a href="docs/paper/main.pdf">paper (PDF)</a> · <a href="docs/presentation/code-mode-salesforce.pptx">slides (PPTX)</a> · <a href="tests/evaluations/results/benchmark.json">raw data</a>.</p>
+<h2 id="status-read-this-first">Status (read this first)</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>✅ Verified</td>
+<td>typecheck, lint, <strong>180 tests</strong> (unit, integration, MCP protocol, security, eval gates), benchmark harness, dashboard production build, and the Account 360 + cross-system workflows executing in the <strong>real Cloudflare Dynamic Worker (workerd)</strong> through the real MCP endpoint</td>
+</tr>
+<tr>
+<td>✅ Live org</td>
+<td>Per-user OAuth (PKCE) and read workflows ran against a real Salesforce Developer Edition org; live security probes passed. Live <strong>writes</strong> were only tested up to the approval gate</td>
+</tr>
+<tr>
+<td>✅ Guardrails &amp; evals</td>
+<td>Prompt-injection guardrail policies enforced at the checkpoint (detect → sanitize/quarantine/block → taint-blocks writes); deterministic eval gates for tools, agent trajectories, RAG and guardrails run in <code>npm test</code></td>
+</tr>
+<tr>
+<td>⚠️ Not verified</td>
+<td><strong>CPU-loop termination on Cloudflare production:</strong> a synchronous infinite loop hung local <code>wrangler dev</code> even with <code>limits.cpuMs</code>; run <code>npm run verify:deployment</code> against a deployed Worker before exposing to untrusted code</td>
+</tr>
+<tr>
+<td>🧪 Mock-only</td>
+<td>Data Cloud, Agentforce, NetSuite, <code>getSubscriptions</code>: mock adapters implement the contract; live adapters are <strong>not</strong> included (see <a href="docs/tool-registry.md">docs/tool-registry.md</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>Details and the full limitation list: <a href="docs/security.md">docs/security.md</a>.</p>
+<h2 id="1-what-is-code-mode">1. What is Code Mode?</h2>
+<p>Normally an agent is given N tools and issues calls one at a time; every call's raw output flows back through the model's context. <strong>Code Mode</strong> gives the model <em>typed APIs</em> and asks it to <strong>write code</strong> that calls them. The code runs in a sandbox next to the data, so loops, joins, parallel calls, pagination and aggregation happen outside the model, and only the program's compact return value comes back. Models have seen far more real code than tool-call transcripts, so they tend to write good programs.</p>
+<h2 id="2-why-it-helps-multi-tool-orchestration-and-when-it-does-not">2. Why it helps multi-tool orchestration (and when it does not)</h2>
+<p>Measured on five identical workflows against this gateway (<code>npm run bench -- 30</code>, mock org, full table in <a href="tests/evaluations/results/benchmark.md">tests/evaluations/results/benchmark.md</a>). <strong>Measured</strong> = counted from executed runs. <strong>Estimated</strong> = no live model was called (see caveats).</p>
+<table>
+<thead>
+<tr>
+<th>workflow</th>
+<th>model round trips<br/>trad → code*</th>
+<th>tool invocations<br/>trad → code</th>
+<th>input tokens (est)<br/>trad → code*</th>
+<th>est. completion (s)<br/>trad → code*</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>account-360</td>
+<td>3 → 2</td>
+<td>4 → 1</td>
+<td>14.9k → 13.8k</td>
+<td>10.0 → 14.1</td>
+</tr>
+<tr>
+<td>sales-pipeline</td>
+<td>3 → 2</td>
+<td>3 → 1</td>
+<td>16.8k → 13.8k</td>
+<td>11.1 → 12.8</td>
+</tr>
+<tr>
+<td>customer-risk</td>
+<td>3 → 2</td>
+<td>3 → 1</td>
+<td>17.9k → 13.6k</td>
+<td>10.8 → 13.7</td>
+</tr>
+<tr>
+<td>service-intelligence (3 pages)</td>
+<td>4 → 2</td>
+<td>3 → 1</td>
+<td>20.9k → 13.6k</td>
+<td>11.0 → 12.2</td>
+</tr>
+<tr>
+<td>cross-system (8 accounts × NetSuite)</td>
+<td>3 → 2</td>
+<td><strong>18 → 1</strong></td>
+<td>17.6k → 14.5k</td>
+<td><strong>15.9 → 13.0</strong></td>
+</tr>
+</tbody>
+</table>
+<p>*code = "execute only" with the TypeScript declarations preloaded (e.g. via CLAUDE.md). Salesforce API calls were <strong>identical</strong> in both approaches (e.g. 8 for account-360), as expected, since the same work is performed.</p>
+<p><strong>Honest reading:</strong>
+- Measured: Code Mode needs <strong>fewer model round trips</strong> and <strong>far fewer tool invocations</strong>; the gap grows with fan-out (18 → 1).
+- Estimated: input tokens drop 7–35% when types are preloaded. With a fresh <code>discover_capabilities</code> call each time the payload is larger (≈23k tokens): <strong>more</strong> input tokens than the traditional baseline in these small examples.
+- Estimated: end-to-end time was <strong>worse</strong> for the small workflows, because writing a ~600-token program costs more output time than emitting a short tool call; Code Mode only won on the 18-call fan-out. This baseline is deliberately generous to traditional MCP (parallel calls in one turn, shared describe cache) on a <em>tiny</em> dataset. Raw payload size, the number of dependent steps, and loops are where Code Mode is expected to pull ahead; that is a hypothesis this benchmark does not prove.
+- Not measured: answer quality (no live model), real network latency, large result sets.</p>
+<p>Re-run with your own numbers: <code>BENCH_MODEL_TPS=80 npm run bench -- 30</code>.</p>
+<h2 id="3-how-salesforce-connects-to-claude">3. How Salesforce connects to Claude</h2>
+<p>Claude → gateway (<code>Authorization: Bearer &lt;JWT&gt;</code>) → per-user Salesforce OAuth token held encrypted in the gateway → Salesforce REST. Each Claude user acts <strong>as their own Salesforce user</strong>, so Salesforce enforces that user's CRUD, field-level security and sharing; the gateway adds RBAC, validation, approvals, redaction and audit on top. Diagrams: <a href="docs/architecture.md">docs/architecture.md</a>.</p>
+<h2 id="quick-start-mock-mode-2-minutes">Quick start (mock mode, 2 minutes)</h2>
+<pre><code class="language-bash">npm install
+cp .env.example .dev.vars          # set GATEWAY_JWT_SECRET to a 32+ char random string
+npm test                           # 180 tests
+npm run example -- account-360     # run the first workflow locally
+npm run dev:worker                 # real workerd + Dynamic Worker on http://127.0.0.1:8787 (dashboard at /)
+</code></pre>
+<h2 id="4-configure-salesforce-oauth">4. Configure Salesforce OAuth</h2>
+<p>Create an External Client App / Connected App with the callback URL, scopes <code>api</code> + <code>refresh_token</code>, PKCE on; set <code>SF_*</code> variables and secrets; create per-role permission sets. Step by step: <a href="docs/salesforce-setup.md">docs/salesforce-setup.md</a> and <a href="docs/oauth-setup.md">docs/oauth-setup.md</a>. Then set <code>SF_MODE=live</code>.</p>
+<h2 id="5-deploy-to-cloudflare-workers">5. Deploy to Cloudflare Workers</h2>
+<pre><code class="language-bash">npx wrangler login
+openssl rand -base64 48 | npx wrangler secret put GATEWAY_JWT_SECRET
+npm run deploy
+GATEWAY_URL=https://&lt;your-worker&gt;.workers.dev GATEWAY_TOKEN=&lt;jwt&gt; npm run verify:deployment
+</code></pre>
+<p>Requires Workers + Durable Objects and access to the Worker Loader binding. Full guide: <a href="docs/deployment.md">docs/deployment.md</a>.</p>
+<h2 id="6-connect-claude-code">6. Connect Claude Code</h2>
+<pre><code class="language-bash">export SFCM_URL=http://127.0.0.1:8787            # or your deployed URL
+export SFCM_TOKEN=$(npm run --silent token -- analyst)
+claude                                           # from this directory; .mcp.json is picked up
+&gt; /mcp                                           # salesforce-codemode: 2 tools
+</code></pre>
+<p>Claude Desktop and the Claude API: <a href="docs/claude-integration.md">docs/claude-integration.md</a>. Claude is told how to behave by <a href="CLAUDE.md">CLAUDE.md</a>.</p>
+<h2 id="7-run-the-first-account-360-workflow">7. Run the first Account 360 workflow</h2>
+<p>In Claude Code: <em>"Give me an Account 360 for Acme Corporation."</em> It discovers capabilities, then sends one program (<a href="examples/account-360/program.ts">examples/account-360/program.ts</a>) that performs 4 tool calls (search, then contacts / opportunities / open cases in parallel) and returns a compact summary labelled <code>mode: "mock"</code>.</p>
+<p>Without Claude: <code>npm run example -- account-360</code>, or the dashboard → <strong>Code Mode Playground</strong> → pick <em>Account 360</em> → <strong>Execute</strong>, or:</p>
+<pre><code class="language-bash">curl -s $SFCM_URL/mcp -H &quot;authorization: Bearer $SFCM_TOKEN&quot; -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+  -d '{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;method&quot;:&quot;tools/call&quot;,&quot;params&quot;:{&quot;name&quot;:&quot;execute_code&quot;,&quot;arguments&quot;:{&quot;code&quot;:&quot;async () =&gt; (await sf.searchAccounts({ query: \&quot;Acme\&quot;, limit: 1 })).records&quot;}}}'
+</code></pre>
+<p>All ten demonstrations (Account 360, Sales Pipeline, Customer Risk, Service Intelligence, Opportunity Intelligence, CPQ Analysis, Customer 360, Knowledge Assistant, Agentforce Integration, Enterprise Cross-System) live in <a href="packages/salesforce-mcp/src/workflows.ts">packages/salesforce-mcp/src/workflows.ts</a>; generated, type-checked copies are in <a href="examples/">examples/</a>. Seven of the ten work against a live org's standard objects; Customer 360, Agentforce and Cross-System use mock-only adapters.</p>
+<h2 id="8-extend-the-tool-registry">8. Extend the tool registry</h2>
+<p>Define a tool with <code>defineTool</code> (Zod input/output, permission, kind, handler using <code>listRecords</code>/<code>buildSoql</code>) and register it. The sandbox binding, RBAC, TypeScript declarations, dashboard entry and audit come for free. Guide: <a href="docs/tool-registry.md">docs/tool-registry.md</a>.</p>
+<h2 id="9-enable-approved-write-operations">9. Enable approved write operations</h2>
+<p>Writes (<code>createCase</code>, <code>updateCase</code>, <code>invokeApprovedAgentAction</code>) are approval-gated. A <code>service_agent</code> runs a program → <code>approval_required</code> + id → a <em>different</em> user with <code>approver</code>/<code>admin</code> approves in <strong>Security Center → Approval queue</strong> (exact arguments shown) → the requester re-runs → executes exactly once. Switches: <code>writesEnabled</code>, <code>writesRequireApproval</code>, <code>allowSelfApproval</code>, <code>approvalTtlMs</code>. See <a href="docs/tool-registry.md#enabling-approved-write-operations">docs/tool-registry.md</a>.</p>
+<h2 id="10-prompt-injection-guardrails">10. Prompt-injection guardrails</h2>
+<p>Salesforce text is untrusted: anyone who can file a case or edit an article can plant instructions. Every string returned by a tool, and the final result, passes configurable policies at the checkpoint:</p>
+<ul>
+<li><strong>Detect</strong> 10 categories: instruction override, role hijack, fake system turns, tool coercion, secret seeking, exfiltration links, hidden Unicode, active HTML, untrusted links, encoded payloads.</li>
+<li><strong>Act</strong> per category: <code>allow</code>, <code>flag</code>, <code>sanitize</code>, <code>quarantine</code> or <code>block</code>.</li>
+<li><strong>Taint:</strong> once an execution reads injected text, its writes are refused before an approval is created.</li>
+<li><strong>Write inputs</strong> carrying injection text are refused.</li>
+<li><strong>Report</strong> every hit in <code>metadata.guardrails</code>, the audit log, traces and dashboard metrics.</li>
+</ul>
+<p>Policies are set with <code>GUARDRAIL_POLICY_JSON</code>; there is a monitor mode for rollout and a strict preset. Details: <a href="docs/prompt-injection-guardrails.md">docs/prompt-injection-guardrails.md</a>.</p>
+<h2 id="11-observability-opentelemetry-open-source">11. Observability (OpenTelemetry, open source)</h2>
+<p>Set <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> and each execution becomes a trace: an <code>execute_code</code> CHAIN span with one TOOL span per Salesforce call. Spans use the OpenTelemetry GenAI and OpenInference conventions, so <strong>Phoenix, Langfuse, Jaeger, Tempo and SigNoz</strong> render them natively. A W3C <code>traceparent</code> from the agent links its trace to the gateway's. Spans carry metadata only unless <code>OTEL_CAPTURE_CONTENT=true</code>, which live mode refuses.</p>
+<pre><code class="language-bash">docker compose -f observability/docker-compose.yml up -d   # Collector → Phoenix :6006 + Jaeger :16686
+</code></pre>
+<p>Guide: <a href="docs/observability.md">docs/observability.md</a>.</p>
+<h2 id="12-evals-llm-rag-agents-tools-guardrails">12. Evals (LLM, RAG, agents, tools, guardrails)</h2>
+<pre><code class="language-bash">npm run evals                          # deterministic suites → tests/evals/results/evals.{json,md}
+ANTHROPIC_API_KEY=... npm run evals    # + Claude writes the programs, + LLM-as-judge
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Result (mock org)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>tools: golden cases, error contract, output-schema conformance</td>
+<td>19/19</td>
+</tr>
+<tr>
+<td>agent: tool recall/precision, order, budget, no writes, task checks</td>
+<td>12/12 · 4.5 tool calls / task</td>
+</tr>
+<tr>
+<td>rag: hit@3, MRR, nDCG, groundedness, abstention, poisoned article</td>
+<td>hit@3 0.90 (single raw tool call: 0.0) · groundedness 1.0 · 2 known misses</td>
+</tr>
+<tr>
+<td>guardrails: labelled corpus + 9 attack scenarios + workflow false positives</td>
+<td>precision 1.0 · recall 0.925 · FPR 0 · <strong>held-out recall 0.5</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Results are identical across 10 repeated runs, and guardrails add 0.2–2.1 ms per execution (<code>npm run evals:repeat</code>). The misses are kept on purpose; <a href="docs/evals.md">docs/evals.md</a> explains each one. The paper now has a section on these results. Results can be exported as OTel spans next to production traces.</p>
+<h2 id="13-tests-and-benchmarks">13. Tests and benchmarks</h2>
+<pre><code class="language-bash">npm run typecheck        # root + dashboard
+npm run lint
+npm test                 # all suites
+npm run test:unit | test:integration | test:security
+npm run evals            # quality evals → tests/evals/results/evals.{json,md}
+npm run bench -- 30      # writes tests/evaluations/results/benchmark.{json,md}
+npm run verify:deployment   # against a running/deployed gateway
+</code></pre>
+<p>Suites: <strong>unit</strong> (REST client, OAuth, SOQL, schemas, registry, authz, redaction, governance incl. concurrency, code prep, mock org, workflows), <strong>integration</strong> (MCP initialize/discovery/execution over Streamable HTTP, orchestration, approvals, REST API, auth failures), <strong>security</strong> (CRUD/FLS/sharing, SOQL injection, credential leakage, network/filesystem/process access, lint bypasses, infinite loops, memory, oversized results, unauthorized writes, rate limits, audit), <strong>evaluations</strong> (benchmark harness).</p>
+<h2 id="dashboard">Dashboard</h2>
+<p>React + TypeScript console served by the Worker: <strong>Overview</strong> (connection, gateway, sandbox, tool counts, executions, failures, latency), <strong>Tool Explorer</strong> (schemas, TypeScript, examples, live tester), <strong>Code Mode Playground</strong> (task → TypeScript → review → execute → result/trace/logs, mock/live badge), <strong>Security Center</strong> (users, permissions matrix, approval queue, audit log with chain verification, policies), <strong>Monitoring</strong> (latency, per-tool usage, errors, API consumption, history with traces). Dark/light/system themes, responsive, keyboard-accessible tabs and tables. In mock mode, sign in with a demo persona.</p>
+<h2 id="documentation">Documentation</h2>
+<p><a href="docs/architecture.md">architecture</a> (10 Mermaid diagrams) · <a href="docs/security.md">security</a> · <a href="docs/prompt-injection-guardrails.md">prompt-injection guardrails</a> · <a href="docs/observability.md">observability</a> · <a href="docs/evals.md">evals</a> · <a href="docs/salesforce-setup.md">salesforce-setup</a> · <a href="docs/oauth-setup.md">oauth-setup</a> · <a href="docs/claude-integration.md">claude-integration</a> · <a href="docs/tool-registry.md">tool-registry</a> · <a href="docs/deployment.md">deployment</a> · <a href="docs/troubleshooting.md">troubleshooting</a> · <a href="docs/implementation-guide.md">implementation-guide</a></p>
+<h2 id="manual-configuration-required">Manual configuration required</h2>
+<p>Cloudflare account (+ Worker Loader access), Cloudflare API token for CI, all secrets in <code>.env.example</code>, a Salesforce External Client App/Connected App and permission sets, live adapters for Data Cloud / Agentforce / NetSuite (if wanted), an IdP for production gateway tokens.</p>
+<h2 id="license">License</h2>
+<p>Not specified. Add one before publishing.</p>
+<hr />
+<h2 id="connect-with-me">📬 Connect with me</h2>
+<p>Suggestions, questions or job opportunities? Reach me on LinkedIn: <strong><a href="https://www.linkedin.com/in/pusulurisrinivasa/">Srinivasa Pusuluri</a></strong></p>
+</article>
+</main>
+<footer>By <a href="https://github.com/srinipusuluri">Srini Pusuluri</a> · <a href="https://www.linkedin.com/in/pusulurisrinivasa">LinkedIn</a></footer>
+</body>
+</html>
